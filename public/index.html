@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>RPG 存档编辑器（本地版）</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f5f6fa; --panel: #ffffff; --panel2: #eef0f5; --border: #d7dce6;
+    --text: #1c2333; --muted: #5b6472; --accent: #2f4ea8; --accent2: #3e63c4;
+    --good: #178a5c; --bad: #d63d3d; --warn: #9a6b00;
+    --accent-soft: rgba(62, 99, 196, .09);
+    --danger-border: rgba(214, 61, 61, .45);
+    --border-soft: #e6e9f0;
+    --err-bg: rgba(214, 61, 61, .08); --err-border: rgba(214, 61, 61, .35); --err-text: #b02a2a;
+    --warn-bg: rgba(154, 107, 0, .08); --warn-border: rgba(154, 107, 0, .35); --warn-text: #8a6100;
+    --info-bg: rgba(62, 99, 196, .08); --info-border: rgba(62, 99, 196, .3); --info-text: #2f4ea8;
+    --tree-key: #2f6fbf; --tree-type: #6b7386; --tree-num: #a06a00; --tree-str: #1e7d34; --tree-bool: #c0447f;
+    --mono: Consolas, "Cascadia Code", "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0f1115; --panel: #171a21; --panel2: #1d212b; --border: #2a2f3c;
+      --text: #e4e7ee; --muted: #8b93a7; --accent: #5b8cff; --accent2: #3e63c4;
+      --good: #3ecf8e; --bad: #ff6b6b; --warn: #f0b429;
+      --accent-soft: rgba(91, 140, 255, .09);
+      --danger-border: rgba(255, 107, 107, .4);
+      --border-soft: rgba(42, 47, 60, .5);
+      --err-bg: rgba(255, 107, 107, .12); --err-border: rgba(255, 107, 107, .3); --err-text: #ff9b9b;
+      --warn-bg: rgba(240, 180, 41, .1); --warn-border: rgba(240, 180, 41, .3); --warn-text: #ffd684;
+      --info-bg: rgba(91, 140, 255, .1); --info-border: rgba(91, 140, 255, .25); --info-text: #a8c2ff;
+      --tree-key: #7ec3ff; --tree-type: #6f7890; --tree-num: #ffd479; --tree-str: #9fe6a0; --tree-bool: #ff9ecb;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  header .local { color: var(--good); font-size: 12px; margin-left: auto; }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px; }
+
+  .dropzone {
+    border: 2px dashed var(--border); border-radius: 10px;
+    padding: 36px; text-align: center; color: var(--muted);
+    transition: all .15s; cursor: pointer;
+  }
+  .dropzone:hover, .dropzone.over { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+  .dropzone .big { font-size: 16px; color: var(--text); margin-bottom: 6px; }
+  .dropzone input { display: none; }
+
+  .filebar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 14px; margin-bottom: 14px;
+  }
+  .filebar .name { font-family: var(--mono); font-size: 13px; }
+  .filebar .format { color: var(--accent); font-size: 12px; background: var(--accent-soft); padding: 2px 8px; border-radius: 4px; }
+  .filebar .size { color: var(--muted); font-size: 12px; }
+  .filebar button { margin-left: auto; }
+
+  button {
+    background: var(--accent2); color: #fff; border: none; border-radius: 6px;
+    padding: 8px 16px; font-size: 13px; cursor: pointer; font-family: inherit;
+  }
+  button:hover { background: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  button.ghost:hover { border-color: var(--accent); background: var(--accent-soft); }
+  button.danger { background: transparent; border: 1px solid var(--danger-border); color: var(--bad); }
+
+  .layout { display: grid; grid-template-columns: 300px 1fr; gap: 14px; }
+  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .panel h3 {
+    margin: 0; padding: 10px 14px; font-size: 13px; font-weight: 600;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+    background: var(--panel2); display: flex; align-items: center; gap: 8px;
+  }
+  .panel .body { padding: 12px 14px; }
+
+  .quickedit .row { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+  .quickedit label { min-width: 86px; color: var(--muted); font-size: 12.5px; }
+  .quickedit input, .quickedit select {
+    flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 5px; padding: 6px 9px; font-size: 13px; font-family: var(--mono);
+    min-width: 0;
+  }
+  .quickedit input:focus { outline: none; border-color: var(--accent); }
+  .quickedit .hint { color: var(--muted); font-size: 11.5px; margin-top: -4px; margin-bottom: 8px; padding-left: 94px; }
+
+  .items table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .items th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+  .items td { padding: 3px 6px; border-bottom: 1px solid var(--border-soft); }
+  .items input { width: 70px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; font-family: var(--mono); font-size: 12px; }
+  .items .addrow input { width: 60px; }
+  .items .newid { width: 56px; }
+  .items .newcount { width: 56px; }
+
+  .tree { font-family: var(--mono); font-size: 12.5px; max-height: 70vh; overflow: auto; }
+  .treenode { padding-left: 4px; }
+  .tree .row { display: flex; align-items: baseline; gap: 6px; padding: 1.5px 4px; border-radius: 4px; white-space: nowrap; }
+  .tree .row:hover { background: var(--accent-soft); }
+  .tree .key { color: var(--tree-key); }
+  .tree .type { color: var(--tree-type); font-size: 11px; }
+  .tree .val { color: var(--text); }
+  .tree .val.num { color: var(--tree-num); }
+  .tree .val.str { color: var(--tree-str); }
+  .tree .val.bool { color: var(--tree-bool); }
+  .tree .val.nil { color: var(--tree-type); font-style: italic; }
+  .tree .kids { margin-left: 18px; border-left: 1px solid var(--border); padding-left: 6px; }
+  .tree .toggle { cursor: pointer; user-select: none; color: var(--muted); width: 12px; display: inline-block; }
+  .tree .toggle.open::before { content: "▾"; }
+  .tree .toggle.closed::before { content: "▸"; }
+  .tree input.edit {
+    background: var(--bg); color: var(--tree-num); border: 1px solid var(--accent);
+    border-radius: 3px; font-family: var(--mono); font-size: 12.5px; padding: 0 4px;
+  }
+  .tree .searchbox {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 5px; padding: 5px 9px; font-size: 12px; margin-bottom: 6px;
+  }
+
+  .renpy .row { margin-bottom: 8px; }
+  .renpy label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 3px; }
+  .renpy input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 6px 9px; font-family: var(--mono); }
+
+  .msg { padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+  .msg.err { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
+  .msg.warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+  .msg.info { background: var(--info-bg); color: var(--info-text); border: 1px solid var(--info-border); }
+
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .footer { color: var(--muted); font-size: 11.5px; text-align: center; padding: 24px 0; border-top: 1px solid var(--border); margin-top: 24px; }
+  .empty { color: var(--muted); text-align: center; padding: 60px 20px; }
+  .switches .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+  .switches .sw { display: flex; align-items: center; gap: 6px; font-size: 12px; font-family: var(--mono); }
+  .switches .sw .idx { color: var(--muted); min-width: 34px; }
+  .badge { font-size: 10px; padding: 1px 6px; border-radius: 3px; background: var(--panel2); color: var(--muted); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎮 RPG 存档编辑器</h1>
+  <span class="sub">RPG Maker XP/VX/VX Ace/MV/MZ · Ren'Py</span>
+  <span class="local">● 100% 本地处理，文件不上传</span>
+</header>
+<main>
+  <div id="msgArea"></div>
+
+  <div id="uploadArea">
+    <div class="dropzone" id="dropzone">
+      <div class="big">点击选择或拖入存档文件</div>
+      <div>支持 .rvdata2 / .rvdata / .rxdata / .rpgsave / .rmmzsave / .save (Ren'Py) / .json / .gz 等</div>
+      <input type="file" id="fileInput">
+    </div>
+  </div>
+
+  <div id="editorArea" class="hidden">
+    <div class="filebar">
+      <span class="name" id="fileName"></span>
+      <span class="format" id="fileFormat"></span>
+      <span class="size" id="fileSize"></span>
+      <button class="ghost" id="btnReupload">更换文件</button>
+      <button id="btnDownload">⬇ 下载修改后的存档</button>
+    </div>
+
+    <div class="layout">
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="panel quickedit" id="quickPanel">
+          <h3>⚡ 快速修改</h3>
+          <div class="body" id="quickBody"></div>
+        </div>
+        <div class="panel items" id="itemsPanel">
+          <h3>🎒 物品 / 金钱</h3>
+          <div class="body" id="itemsBody"></div>
+        </div>
+        <div class="panel switches" id="swPanel">
+          <h3>🔘 开关 / 变量</h3>
+          <div class="body" id="swBody"></div>
+        </div>
+        <div class="panel renpy" id="renpyPanel">
+          <h3>📖 Ren'Py 变量</h3>
+          <div class="body" id="renpyBody"></div>
+        </div>
+      </div>
+      <div class="panel tree">
+        <h3>
+          🌲 完整数据树
+          <input class="searchbox" id="treeSearch" placeholder="搜索键名 / 值…">
+        </h3>
+        <div class="body" id="treeBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    纯本地部署 · 无第三方依赖 · 编辑前请务必备份原始存档
+  </div>
+</main>
+
+<script src="engines.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
