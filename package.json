@@ -7,6 +7,7 @@
     "test": "node --test test/",
     "start": "node src/server.js",
     "build": "node build.js",
+    "favicon": "node scripts/gen-favicon.js",
     "deploy": "npx -y edgeone makers deploy public -n rpgsaveeditor"
   },
   "keywords": [],
